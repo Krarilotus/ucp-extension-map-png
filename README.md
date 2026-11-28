@@ -44,6 +44,12 @@ See [testing](docs/TESTING.md), [picker acceptance](docs/PICKER_TEST.md), and th
 See [credits and third-party provenance](CREDITS.md) for authors, retained license
 notices. GPLv3 code licensing and Monsterfish_ artwork permission are recorded.
 
+## For other modules
+
+`modules["map-png"]:pngWriter()` returns `writeBuffer(path, width, height, stride,
+pixelFormat, scan0)`, which saves any GDI+ pixel format as PNG, plus
+`gameDirectory()` and `exists(path)`. It returns nil while GDI+ is off.
+
 ## Palettes
 
 - `mappng` (default): lossless terrain round trips.

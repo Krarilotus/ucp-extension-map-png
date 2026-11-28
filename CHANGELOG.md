@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0
+
+- Let other modules write PNGs through Map PNG: `pngWriter()` returns
+  `writeBuffer`, `gameDirectory` and `exists`.
+
 ## 0.2.11
 
 - Resolve editor and minimap code through the framework and check artwork before installing controls.

@@ -101,26 +101,15 @@ function M.readGray(bound, path)
   return readImport(bound, path, decode.toGray, "gray", decode.luma)
 end
 
---- Shared writer. `fetch(pixel)` returns r, g, b.
-local function write(bound, path, width, height, fetch)
+--- Writes a pixel buffer as a PNG. `scan0` is a pointer or an address, `stride` a
+--- multiple of 4 and `pixelFormat` a GDI+ PixelFormat value.
+function M.writeBuffer(bound, path, width, height, stride, pixelFormat, scan0)
   local ffi = bound.ffi
   local gdi = bound.gdiplus
 
-  local stride = width * 4
-  local scan0 = ffi.new("unsigned char[?]", stride * height)
-
-  for pixel = 0, (width * height) - 1 do
-    local r, g, b = fetch(pixel)
-    local p = pixel * 4
-    scan0[p] = b
-    scan0[p + 1] = g
-    scan0[p + 2] = r
-    scan0[p + 3] = 255
-  end
-
   local bitmapOut = ffi.new("void *[1]")
-  check(gdi.GdipCreateBitmapFromScan0(width, height, stride,
-    gdiplus.PIXEL_FORMAT_32BPP_ARGB, scan0, bitmapOut), "GdipCreateBitmapFromScan0")
+  check(gdi.GdipCreateBitmapFromScan0(width, height, stride, pixelFormat,
+    ffi.cast("unsigned char *", scan0), bitmapOut), "GdipCreateBitmapFromScan0")
   local bitmap = bitmapOut[0]
 
   local ok, err = pcall(function()
@@ -132,6 +121,23 @@ local function write(bound, path, width, height, fetch)
   if not ok then
     error(err, 0)
   end
+end
+
+--- Shared writer. `fetch(pixel)` returns r, g, b.
+local function write(bound, path, width, height, fetch)
+  local stride = width * 4
+  local scan0 = bound.ffi.new("unsigned char[?]", stride * height)
+
+  for pixel = 0, (width * height) - 1 do
+    local r, g, b = fetch(pixel)
+    local p = pixel * 4
+    scan0[p] = b
+    scan0[p + 1] = g
+    scan0[p + 2] = r
+    scan0[p + 3] = 255
+  end
+
+  M.writeBuffer(bound, path, width, height, stride, gdiplus.PIXEL_FORMAT_32BPP_ARGB, scan0)
 end
 
 --- Writes a grayscale image as an RGB PNG (r == g == b), matching what

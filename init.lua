@@ -10,6 +10,7 @@
 --- ships. Nothing is bundled.
 
 local gdiplus = require("mappng.png.gdiplus")
+local png = require("mappng.png")
 local paths = require("mappng.paths")
 local palette = require("mappng.map.palette")
 local actions = require("mappng.actions")
@@ -129,6 +130,19 @@ function mappng:access()
     buttons = buttons,
     icons = icons,
     filedialog = filedialog,
+  }
+end
+
+--- PNG writing for other modules: `writeBuffer(path, width, height, stride,
+--- pixelFormat, scan0)` (see mappng/png), `gameDirectory()` and `exists(path)`.
+--- nil while GDI+ is off.
+function mappng:pngWriter()
+  local bound = state.png
+  if bound == nil then return nil end
+  return {
+    writeBuffer = function(...) return png.writeBuffer(bound, ...) end,
+    gameDirectory = paths.gameDirectory,
+    exists = paths.exists,
   }
 end
 
