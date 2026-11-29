@@ -23,7 +23,9 @@ research remains with their authors; this module does not claim their work.
 
 ## Adapted code, data and research references
 
-- **Monsterfisch** — native save/load path fix and raw PNG height decoding.
+- **Monsterfisch** — native save/load path fix, the PNG decoder for heightmaps and
+  terrain PNGs, plateau earth heights and the footprint import fix, from
+  https://github.com/Monsterfisch/ucp-extension-map-png (0.2.2–0.2.6).
   The Lua inflate code adapts **Mark Adler**'s puff 2.3. The original notice
   is included in `licenses/puff-zlib.txt`.
   https://github.com/madler/zlib/tree/v1.3.1/contrib/puff
