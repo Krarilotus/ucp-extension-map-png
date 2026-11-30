@@ -44,8 +44,13 @@ local screens = require("mappng.ui.screens")
 local icons = require("mappng.ui.icons")
 local filedialog = require("mappng.ui.filedialog")
 local controls = require("mappng.ui.controls")
+local links = require('mappng.lifecycle')
+local paths = require('mappng.paths')
 
 local M = {}
+
+--- Linked refresh is neither drawn nor clickable while link tracking is off.
+local function unavailable(action) return action.mode=='refresh' and not links.available() end
 
 M.MENU_ITEM_TYPE = 0x3 -- NORMAL_ELEMENT, standalone
 M.LAST_ENTRY = 0x66
@@ -82,7 +87,7 @@ end
 --- Logs a step marker during the first few calls of a callback.
 local function trace(key, step)
   if (state.calls[key] or 0) < M.TRACED_CALLS then
-    log(INFO, string.format("map-png: [%s #%d] %s", key, (state.calls[key] or 0) + 1, step))
+    log(INFO, string.format("[%s #%d] %s", key, (state.calls[key] or 0) + 1, step))
   end
 end
 
@@ -95,7 +100,7 @@ local function guarded(key, body)
       local count = (state.failures[key] or 0) + 1
       state.failures[key] = count
       if count <= M.LOGGED_FAILURES then
-        log(ERROR, string.format("map-png: %s failed (%d): %s", key, count, tostring(err)))
+        log(ERROR, string.format("%s failed (%d): %s", key, count, tostring(err)))
       end
     end
   end
@@ -130,6 +135,7 @@ local function makeRender(ffi, game, action)
       trace(key, "preview hidden, not drawing")
       return -- the game is not drawing the preview, so no row under it either
     end
+    if unavailable(action) then return end
 
     local rendering = game.Rendering
     local button = rendering.ButtonState
@@ -140,8 +146,9 @@ local function makeRender(ffi, game, action)
       -- Vanilla button chrome uses ButtonState, including its interaction
       -- state. Only the picture inside is ours (no custom button skin).
       rendering.renderButtonBackground(rendering.alphaAndButtonSurface, 0, -1)
-      local x = button.x + ((button.width - screens.ICON_WIDTH) // 2)
-      local y = button.y + ((button.height - screens.ICON_HEIGHT) // 2)
+      local size=icons.size(action.key)
+      local x = button.x + ((button.width - size.width) // 2)
+      local y = button.y + ((button.height - size.height) // 2)
       if icons.available() then
         trace(key, "drawing supplied PNG artwork")
         icons.draw(action.key, rendering, x, y)
@@ -149,6 +156,17 @@ local function makeRender(ffi, game, action)
         trace(key, "calling renderTextToScreenConst")
         rendering.renderTextToScreenConst(rendering.textManager,
           label, x, y, 0, 0xB8EEFB, 0x0E, false, 0)
+      end
+      if action.mode=='refresh' then
+        local names=links.names()
+        local key=(names.height or '')..'\0'..(names.terrain or '')
+        if key~=state.namesKey then state.namesKey=key; state.textCache={} end
+        for line,kind in ipairs({'height','terrain'}) do
+          if names[kind] then
+            controls.boundedText(ffi,rendering,state.trimText,state.textCache,
+              paths.toGameText(names[kind]),button.x-192,button.y+(line-1)*16,184)
+          end
+        end
       end
     end)
 
@@ -165,6 +183,7 @@ local function makeAction(ffi, action, onClick)
   local handler = ffi.cast("void (__cdecl *)(int)", guarded(key, function(_)
     if not state.enabled then return end
     trace(key, "entered")
+    if unavailable(action) then return end
     if screens.currentLayout().hidden then
       trace(key, "preview hidden, ignoring")
       return
@@ -193,6 +212,9 @@ function M.install(ffi, game, onClick)
   if #state.items > 0 then return #state.items end
   local Menu = modules.ui:access().api.ui.Menu
   local layout = screens.currentLayout()
+  state.trimText=ffi.cast('void (__thiscall *)(void *,char *,int,int)',
+    require('mappng.native').resolve().ui.trimText)
+  state.textCache={}
   state.layoutKey = layout.key
 
   for _, screen in ipairs(screens.SCREENS) do
@@ -262,7 +284,7 @@ function M.install(ffi, game, onClick)
         if entry.screen == screen then
           local item = menu.menuItems[entry.itemIndex]
           log(INFO, string.format(
-            "map-png: item [%d] type=0x%X pos=(%d,%d) size=%dx%d renderType=%d render=0x%X action=0x%X",
+            "item [%d] type=0x%X pos=(%d,%d) size=%dx%d renderType=%d render=0x%X action=0x%X",
             entry.itemIndex, tonumber(item.menuItemType),
             tonumber(item.position.position.x), tonumber(item.position.position.y),
             tonumber(item.itemWidth), tonumber(item.itemHeight),
@@ -274,12 +296,12 @@ function M.install(ffi, game, onClick)
 
       local first = screens.iconPosition(screen, 1, layout)
       log(INFO, string.format(
-        "map-png: added 4 buttons to menu %d (%s), first at menu-local (%d,%d), layout %s from %s",
+        "added 5 buttons to menu %d (%s), first at menu-local (%d,%d), layout %s from %s",
         screen.menuID, screen.name, first.x, first.y, layout.key, layout.source))
     end)
 
     if not ok then
-      log(ERROR, string.format("map-png: could not add buttons to menu %d (%s): %s",
+      log(ERROR, string.format("could not add buttons to menu %d (%s): %s",
         screen.menuID, screen.name, tostring(err)))
     end
   end

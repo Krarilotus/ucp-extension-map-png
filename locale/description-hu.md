@@ -1,5 +1,5 @@
-Magasságtérképek és terep importálása és exportálása PNG-ként a térképszerkesztőben. Az import törli az objektumokat és épületeket.
+# Map PNG
 
-![PNG-gombok a térképszerkesztőben](https://raw.githubusercontent.com/Krarilotus/ucp-extension-map-png/v0.1.1-test.1/resources/store-preview.png)
+Importálj vagy exportálj terep- és magasságtérképeket PNG-ként a térképszerkesztő Térképtulajdonságok paneljén, a minitérkép alatti gombokkal. A Frissítés gombbal újratöltheted a csatolt PNG-ket. Az importálás eltávolíthatja az új tereppel ütköző objektumokat.
 
-Gombgrafika: Monsterfish_. Könnyen szerkeszthető, offline Photoshop-sablonért keresd Monsterfish_-t.
+![Térképszerkesztő PNG-gombok](https://raw.githubusercontent.com/Krarilotus/ucp-extension-map-png/v0.1.1-test.1/resources/store-preview.png)

@@ -1,7 +1,6 @@
 --- mappng/paths.lua
 ---
---- Locates the game directory and the PNG folder inside it, creating the
---- latter if it is not there yet.
+--- Locates the game directory and the PNG folder inside it.
 ---
 --- The folder is deliberately a sibling of `ucp/` rather than something inside
 --- it: these are the user's own map PNGs, and a UCP reinstall should not touch
@@ -34,6 +33,7 @@ void * __stdcall CreateFileW(const wchar_t *path, unsigned long access, unsigned
 unsigned long __stdcall GetFileSize(void *file, unsigned long *high);
 int __stdcall ReadFile(void *file, void *buffer, unsigned long size, unsigned long *read, void *overlapped);
 int __stdcall CloseHandle(void *handle);
+unsigned long __stdcall GetFullPathNameW(const wchar_t *name, unsigned long capacity, wchar_t *result, void *part);
 void * __stdcall ShellExecuteW(void *window, const wchar_t *operation,
   const wchar_t *file, const wchar_t *parameters, const wchar_t *directory, int show);
 ]]
@@ -77,8 +77,10 @@ function M.readBinary(path, limit)
   assert((ffi.tonumber or tonumber)(ffi.cast("unsigned long", file)) ~= 0xFFFFFFFF,
     "map-png: cannot read " .. path)
   local ok, result = pcall(function()
-    local size = (ffi.tonumber or tonumber)(kernel.GetFileSize(file, nil))
-    assert(size <= limit, "map-png: file exceeds reading limit")
+    local high = ffi.new("unsigned long[1]")
+    local size = (ffi.tonumber or tonumber)(kernel.GetFileSize(file, high))
+    assert(high[0] == 0 and size ~= 0xFFFFFFFF and size <= limit,
+      "map-png: file exceeds reading limit or its size is unavailable")
     local buffer, read = ffi.new("unsigned char[?]", math.max(1, size)), ffi.new("unsigned long[1]")
     assert(kernel.ReadFile(file, buffer, size, read, nil) ~= 0 and read[0] == size,
       "map-png: incomplete file read")
@@ -87,6 +89,16 @@ function M.readBinary(path, limit)
   kernel.CloseHandle(file)
   if not ok then error(result, 0) end
   return result
+end
+
+function M.mapIdentity(path)
+  if not path or not path:lower():match('%.map$') then return nil end
+  local buffer=state.ffi.new('wchar_t[?]',520)
+  local size=state.kernel32.GetFullPathNameW(wide(path),520,buffer,nil)
+  assert(size>0 and size<520,'map-png: invalid map path')
+  local absolute=multibyte(buffer,65001):gsub('\\','/'):lower()
+  local prefix=M.gameDirectory():gsub('\\','/'):lower()..'/'
+  return absolute:sub(1,#prefix)==prefix and absolute:sub(#prefix+1) or absolute
 end
 
 --- One-time FFI setup.
@@ -133,7 +145,18 @@ function M.openFolder(path)
   return true
 end
 
---- Ensures `<game>/<folder>/` exists and returns its absolute path.
+local function isReservedStem(stem)
+  return stem == "CON" or stem == "PRN" or stem == "AUX" or stem == "NUL"
+    or stem:match("^COM[1-9]$") or stem:match("^LPT[1-9]$")
+end
+
+function M.isFolderName(folder)
+  return type(folder) == "string" and folder ~= ""
+    and not folder:match('[%z\1-\31\\/:*?"<>|]') and not folder:match("[ .]$")
+    and not isReservedStem((folder:match("^[^.]+") or ""):upper())
+end
+
+--- Resolves `<game>/<folder>/` without creating it.
 ---
 --- Only a single, non-nested folder name is accepted. The value comes from
 --- user options, and nothing downstream should be able to turn it into a path
@@ -141,24 +164,26 @@ end
 ---
 ---@param folder string|nil defaults to "mapping"
 ---@return string absolute path, without a trailing separator
-function M.ensurePngFolder(folder)
-  folder = folder or M.DEFAULT_FOLDER
+function M.pngFolder(folder)
+  if folder == nil then folder = M.DEFAULT_FOLDER end
 
-  if folder == "" or folder:match("[\\/:]") or folder == "." or folder == ".." then
+  if not M.isFolderName(folder) then
     error(string.format(
       "map-png: '%s' is not a usable folder name; it must be a single name "
-      .. "directly inside the game directory", folder))
+      .. "directly inside the game directory", tostring(folder)))
   end
 
-  local path = M.gameDirectory() .. "\\" .. folder
+  return M.gameDirectory() .. "\\" .. folder
+end
 
+function M.ensurePngFolder(path)
   if isDirectory(path) then
     return path
   end
 
   if state.kernel32.CreateDirectoryW(wide(path), nil) == 0 then
     local err = state.kernel32.GetLastError()
-    if err ~= ERROR_ALREADY_EXISTS then
+    if err ~= ERROR_ALREADY_EXISTS or not isDirectory(path) then
       error(string.format("map-png: cannot create %s (error %d)", path, tonumber(err)))
     end
   end
@@ -179,8 +204,7 @@ function M.resolve(folder, name, extension)
 
   local stem = (name:match("^([^.]+)") or ""):upper()
   if stem == "" then error("map-png: no file name given") end
-  if stem == "CON" or stem == "PRN" or stem == "AUX" or stem == "NUL"
-    or stem:match("^COM[1-9]$") or stem:match("^LPT[1-9]$") then
+  if isReservedStem(stem) then
     error("map-png: reserved file name")
   end
 

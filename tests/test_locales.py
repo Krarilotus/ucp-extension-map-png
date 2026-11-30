@@ -27,9 +27,10 @@ class TestLocales(unittest.TestCase):
             self.assertTrue(previews[0][1].endswith('/resources/store-preview.png'), lang)
             self.assertTrue((ROOT / 'resources/store-preview.png').is_file())
             self.assertNotIn('mapping/', description)
-            self.assertIn("Monsterfish_", description, lang)
-            self.assertIn("Photoshop", description, lang)
             self.assertNotIn("\ufffd", text + description)
+        credits = (ROOT / "CREDITS.md").read_text(encoding="utf-8")
+        self.assertIn("Monsterfish_", credits)
+        self.assertIn("Photoshop", credits)
 
     def test_options_use_the_gui_schema_and_real_module_keys(self):
         data = yaml.safe_load((ROOT / "options.yml").read_text(encoding="utf-8"))
@@ -43,7 +44,7 @@ class TestLocales(unittest.TestCase):
     def test_store_package_includes_runtime_images_and_locales(self):
         entries = ET.parse(ROOT / "files.xml").findall("./files/file")
         sources = {e.attrib["src"] for e in entries}
-        self.assertTrue({"init.lua", "definition.yml", "options.yml", "mappng", "resources", "locale"} <= sources)
+        self.assertTrue({"init.lua", "definition.yml", "options.yml", "mappng", "locale"} <= sources)
         self.assertTrue({"CREDITS.md", "licenses"} <= sources)
         self.assertTrue(all((ROOT / src).exists() for src in sources))
         self.assertFalse({"tests", "tools", ".git", "IMPLEMENTATION_PLAN.md"} & sources)

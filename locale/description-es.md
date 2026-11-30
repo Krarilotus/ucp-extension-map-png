@@ -1,5 +1,5 @@
-Importa y exporta mapas de altura y terreno como PNG desde el editor de mapas. Importar elimina objetos y estructuras.
+# Map PNG
 
-![Botones PNG del editor](https://raw.githubusercontent.com/Krarilotus/ucp-extension-map-png/v0.1.1-test.1/resources/store-preview.png)
+Importa o exporta mapas de terreno y altura como PNG usando los botones bajo el minimapa en Propiedades del mapa del editor. Usa Actualizar para recargar los PNG vinculados. Las importaciones pueden eliminar objetos incompatibles con el nuevo terreno.
 
-Ilustraciones de los botones de Monsterfish_. Contacta con Monsterfish_ para obtener una plantilla de Photoshop fácil de editar sin conexión.
+![Botones PNG del editor de mapas](https://raw.githubusercontent.com/Krarilotus/ucp-extension-map-png/v0.1.1-test.1/resources/store-preview.png)
