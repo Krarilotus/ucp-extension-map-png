@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.0
+
+- Version 1.0.0.
+
 ## 0.3.0
 
 - Let other modules write PNGs through Map PNG: `pngWriter()` returns
