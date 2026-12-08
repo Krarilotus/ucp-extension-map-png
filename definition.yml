@@ -1,6 +1,6 @@
 name: map-png
 display-name: Map PNG
-version: 0.3.0
+version: 1.0.0
 author: Krarilotus, Monsterfish
 type: module
 dependencies:
